@@ -26,7 +26,6 @@ createChat({
   },
   metadata: { source: 'beat-banks-website' },
   enableStreaming: false,
-  open: true,
 });
 
 // Inject logo img into header, next to h1
@@ -168,7 +167,38 @@ function watchTextareaHeight() {
   }).observe(footer, { childList: true, subtree: true });
 }
 
-// Send button color handled in Framer custom code
+function watchSendButton() {
+  if (window._bbSendWatched) return;
+
+  var interval = setInterval(function() {
+    var ta = document.querySelector('.chat-inputs textarea');
+    var btn = document.querySelector('.chat-input-send-button');
+    if (!ta || !btn) return;
+
+    clearInterval(interval);
+    window._bbSendWatched = true;
+
+    // Inject a dynamic style tag to override with !important
+    var styleTag = document.getElementById('bb-send-style');
+    if (!styleTag) {
+      styleTag = document.createElement('style');
+      styleTag.id = 'bb-send-style';
+      document.head.appendChild(styleTag);
+    }
+
+    function updateBtn() {
+      var hasText = ta.value.trim().length > 0;
+      styleTag.textContent = hasText
+        ? '.chat-input-send-button { background: #D55B19 !important; transition: background 0.2s ease !important; }'
+        : '.chat-input-send-button { background: #D0D0D0 !important; transition: background 0.2s ease !important; }';
+    }
+
+    updateBtn();
+    ta.addEventListener('input', updateBtn);
+    ta.addEventListener('keyup', updateBtn);
+    ta.addEventListener('paste', function() { setTimeout(updateBtn, 10); });
+  }, 200);
+}
 
 function injectWelcome() {
   var list = document.querySelector('.chat-messages-list');
@@ -195,35 +225,15 @@ function injectWelcome() {
   list.insertBefore(el, list.firstChild);
 }
 
-// Watch for ##BOOKING## trigger and inject real iframe
-function renderIframes() {
-  var botMsgs = document.querySelectorAll('.chat-message.chat-message-from-bot');
-  botMsgs.forEach(function(msg) {
-    if (msg._iframeRendered) return;
-    var text = msg.textContent || msg.innerText || msg.innerHTML || '';
-    if (!text.includes('##BOOKING##')) return;
-    msg._iframeRendered = true;
-
-    setTimeout(function() {
-      // Replace in all child text nodes
-      msg.innerHTML = msg.innerHTML
-        .replace(/##BOOKING##/g, '')
-        .replace(/&lt;iframe[^&]*&gt;.*?&lt;\/iframe&gt;/g, '')
-        .replace(/<iframe[^>]*>.*?<\/iframe>/g, '');
-
-      var iframe = document.createElement('iframe');
-      iframe.src = 'https://outlook.office.com/book/BeatBanksBooking@beat-banks.com/?ismsaljsauthenabled';
-      iframe.setAttribute('scrolling', 'yes');
-      iframe.setAttribute('width', '100%');
-      iframe.setAttribute('height', '500');
-      iframe.style.cssText = 'width:100%;height:500px;border:0;border-radius:12px;margin-top:8px;display:block;';
-
-      msg.appendChild(iframe);
-      msg.style.maxWidth = '95%';
-      msg.style.width = '95%';
-    }, 300);
-  });
-}
+new MutationObserver(function() {
+  injectHeaderLogo();
+  injectAvatars();
+  injectChips();
+  watchSendButton();
+  watchTextareaHeight();
+  watchToggleState();
+  injectWelcome();
+}).observe(document.body, { childList: true, subtree: true });
 
 // Toggle open/close state on the wrapper for arrow vs pill styling
 function watchToggleState() {
@@ -242,16 +252,6 @@ function watchToggleState() {
     }, 200);
   });
 }
-
-new MutationObserver(function() {
-  injectHeaderLogo();
-  injectAvatars();
-  injectChips();
-  renderIframes();
-  watchTextareaHeight();
-  watchToggleState();
-  injectWelcome();
-}).observe(document.body, { childList: true, subtree: true });
 
 // Show bubble only after logo loads
 var logoImg = new Image();
